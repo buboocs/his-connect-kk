@@ -1,0 +1,133 @@
+# การติดตั้งด้วย Docker (ฉบับขอนแก่น - แก้ปัญหา `//`)
+
+## 1. ทำการติดตั้ง [Docker](https://www.docker.com/get-started/) (กรณีที่ยังไม่ติดตั้ง)
+
+## 2. สร้าง folder และ file ที่จำเป็นดังนี้ (เช่น folder `his_connect`)
+ตัวอย่าง File ที่จำเป็น [github (his-connect-kk)](https://github.com/buboocs/his-connect-kk/tree/main/his_connect_docker)
+
+```text
+  2.1 สร้าง folder เพื่อติดตั้ง API ให้ใช้คำสั่งดังนี้ mkdir his_connect
+  2.2 cd his_connect
+  2.3 download file จาก https://github.com/buboocs/his-connect-kk/tree/main/his_connect_docker ทั้ง 4 files
+  2.4 แก้ไขค่าใน file config ให้ถูกต้อง (ตั้ง HOST=0.0.0.0 และ REQUEST_KEY ให้ตรงกับหน้า MOPH Refer)
+  2.5 หากต้องการเปลี่ยน port ให้เปลี่ยนใน file docker-compose.yml ใต้ service proxy บรรทัด "3004:3004" เป็น port ตามต้องการ เช่น "8080:3004"
+
+  โครงสร้าง folder หลังสร้างเสร็จแล้ว
+   - his_connect
+     |- docker-compose.yml
+     |- nginx.conf
+     |- config
+     |- sent_result.txt
+```
+
+> กรณีเครื่อง AlmaLinux / Rocky / RHEL ที่เปิด SELinux Enforcing ให้รันก่อน start:
+> ```bash
+> chcon -t container_file_t config sent_result.txt nginx.conf
+> ```
+
+## 3. การใช้คำสั่งให้ his-connect api (docker) ทำงาน (ภายใต้ folder ที่มี file config ตามข้อ 2.)
+```bash
+docker compose up -d
+# หรือ
+docker-compose up -d
+```
+
+## 4. ตรวจสอบการทำงาน his-connect api ด้วยคำสั่ง
+```bash
+docker compose logs -f
+# หรือ
+docker-compose logs -f
+```
+
+## 5. การสั่ง his-connect api (docker) หยุดทำงาน (ถ้าต้องการ)
+```bash
+docker compose down
+# หรือ
+docker-compose down
+```
+
+## 6. การลบ image file ออกจากเครื่อง (ถ้าต้องการ)
+```bash
+docker compose down
+docker images
+docker rmi -f <IMAGE ID>
+```
+
+# หมายเหตุ
+### 1. script ใน file `docker-compose.yml`
+```yaml
+services:
+  proxy:
+    image: nginx:alpine
+    container_name: his-connect-proxy
+    environment:
+      - TZ=Asia/Bangkok
+    ports:
+      - "3004:3004"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
+    restart: always
+
+  api:
+    image: superpck/his-connect:linux-latest
+    container_name: his-connect-api
+    environment:
+      - TZ=Asia/Bangkok
+    volumes:
+      - ./config:/usr/src/his_connect/config:ro
+      - ./sent_result.txt:/usr/src/his_connect/sent_result.txt
+    command: ["pm2-runtime", "app/app.js", "-i", "2", "--name", "his-connect-api"]
+    pull_policy: always
+    restart: always
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3004').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+
+  watchtower:
+    image: containrrr/watchtower:latest
+    pull_policy: always
+    container_name: watchtower
+    restart: always
+    environment:
+      - TZ=Asia/Bangkok
+      - DOCKER_API_VERSION=1.44
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command:
+      - --label-enable
+      - --schedule
+      - "0 50 3 * * *"
+      - --cleanup
+      - --rolling-restart
+      - his-connect-api
+```
+
+### 2. script ใน file `nginx.conf`
+```nginx
+server {
+    listen 3004;
+    merge_slashes on;
+    client_max_body_size 25m;
+
+    resolver 127.0.0.11 valid=10s ipv6=off;
+
+    location / {
+        set $upstream http://api:3004;
+        proxy_pass $upstream$uri$is_args$args;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+}
+```
+
+### 3. การเปลี่ยนแปลงแต่ละ Version (ต้นฉบับ): [CHANGELOG](https://github.com/superpck/his-connect/blob/main/CHANGELOG.md)
