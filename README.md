@@ -4,7 +4,8 @@
 
 ## สิ่งที่ปรับแก้ในชุดติดตั้ง Docker (`his_connect_docker/`)
 1. เพิ่ม `nginx.conf` และ service `proxy` (`nginx:alpine`) หน้า `his-connect-api` เพื่อรวม `//` ซ้อนเป็น `/` อัตโนมัติ (`merge_slashes on`) แก้ปัญหา `POST //pcc/check-requestkey` ได้ `404` (`RequestKey: false`) บนหน้า MOPH Refer โดยไม่หลุดเมื่อ Watchtower อัปเดต image
-2. ปรับ `healthcheck` ใน `docker-compose.yml` จาก `curl` เป็น `node` built-in `fetch` เพื่อแก้ปัญหา container แสดงสถานะ `(unhealthy)`
+2. เพิ่ม auto-patch ตอน start container เพื่อแก้ปัญหา `ER_WRONG_VALUE: Incorrect DATE value: ''` บน **MySQL 8 / 9** (`his_hosxpv4.js` และ `his_hosxpv3.js`) โดยไม่ต้อง mount ไฟล์เพิ่มและไม่กระทบเมื่อ Watchtower อัปเดตเวอร์ชันใหม่
+3. ปรับ `healthcheck` ใน `docker-compose.yml` จาก `curl` เป็น `node` built-in `fetch` เพื่อแก้ปัญหา container แสดงสถานะ `(unhealthy)`
 
 ## เอกสารการติดตั้ง
 - [MOPH HIS Connect ขอนแก่น (GitHub Pages)](https://buboocs.github.io/his-connect-kk/)

@@ -20,7 +20,12 @@ services:
     volumes:
       - ./config:/usr/src/his_connect/config:ro
       - ./sent_result.txt:/usr/src/his_connect/sent_result.txt
-    command: ["pm2-runtime", "app/app.js", "-i", "2", "--name", "his-connect-api"]
+    command:
+      - sh
+      - -c
+      - >-
+        node -e "const fs=require('fs'),a=String.fromCharCode(36)+'{field}';for(const p of ['app/models/his/his_hosxpv4.js','app/models/his/his_hosxpv3.js']){if(fs.existsSync(p)){const s=fs.readFileSync(p,'utf8').split('('+a+' IS NULL OR '+a+\" = ''\").join('('+a+' IS NULL OR CAST('+a+\" AS CHAR) = ''\");fs.writeFileSync(p,s);}}"
+        && exec pm2-runtime app/app.js -i 2 --name his-connect-api
     pull_policy: always
     restart: always
     healthcheck:
