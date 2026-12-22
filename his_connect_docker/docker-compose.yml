@@ -15,11 +15,16 @@ services:
   api:
     image: superpck/his-connect:linux-latest
     container_name: his-connect-api
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     environment:
       - TZ=Asia/Bangkok
     volumes:
       - ./config:/usr/src/his_connect/config:ro
       - ./sent_result.txt:/usr/src/his_connect/sent_result.txt
+      - /usr/share/zoneinfo/Asia/Bangkok:/etc/localtime:ro
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro
     command:
       - sh
       - -c
